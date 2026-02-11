@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>全平台单词卡片 (Edge/Safari/Chrome)</title>
+    <style>
+        /* 保持原有精美样式 */
+        :root {
+            --primary: #007AFF; /* iOS Blue */
+            --success: #34C759;
+            --warning: #FF9500;
+            --danger: #FF3B30;
+            --bg: #F2F2F7;
+            --card: #ffffff;
+            --text: #1C1C1E;
+            --sub-text: #8E8E93;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .top-bar {
+            position: absolute;
+            top: 0;
+            width: 100%;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-sizing: border-box;
+            z-index: 10;
+        }
+
+        .progress { font-weight: 600; color: var(--sub-text); font-size: 14px; }
+        
+        .mode-switch {
+            background: #E5E5EA;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--primary);
+            border: none;
+            cursor: pointer;
+        }
+
+        .card-container {
+            width: 90%;
+            max-width: 400px;
+            height: 75vh;
+            position: relative;
+            perspective: 1000px;
+        }
+
+        .card {
+            width: 100%;
+            height: 100%;
+            background: var(--card);
+            border-radius: 24px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 20px;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .word-section {
+            text-align: center;
+            margin-bottom: 20px;
+            width: 100%;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .word-text { font-size: 48px; font-weight: 800; color: var(--text); margin-bottom: 8px; line-height: 1.1; }
+        .word-mean { font-size: 20px; color: var(--sub-text); margin-bottom: 20px; }
+
+        .spell-container { display: none; width: 100%; flex-direction: column; align-items: center; }
+        .spelling-input {
+            font-size: 28px; text-align: center; border: none; border-bottom: 2px solid var(--primary);
+            outline: none; width: 70%; color: var(--text); background: transparent; padding: 5px; margin-bottom: 10px;
+        }
+        .spell-btn { background: var(--primary); color: white; border: none; border-radius: 8px; padding: 8px 20px; font-weight: bold; }
+        .spelling-feedback { height: 24px; font-weight: bold; margin-top: 10px; }
+
+        .play-btn {
+            background: var(--primary); color: white; border: none; width: 56px; height: 56px;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; box-shadow: 0 4px 12px rgba(0,122,255, 0.3); transition: transform 0.1s;
+        }
+        .play-btn:active { transform: scale(0.95); }
+        .play-btn svg { width: 28px; height: 28px; fill: currentColor; }
+
+        .record-section { display: flex; flex-direction: column; align-items: center; margin-bottom: 10px; width: 100%; }
+        
+        .mic-btn {
+            background: white; border: 2px solid var(--primary); color: var(--primary);
+            width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: all 0.3s;
+        }
+        
+        .mic-btn.recording {
+            background: var(--danger); border-color: var(--danger); color: white;
+            animation: pulse 1.5s infinite;
+        }
+
+        .score-display { font-size: 14px; margin-top: 12px; font-weight: 600; height: 40px; color: var(--sub-text); text-align: center; width: 100%; }
+
+        .sentence-box {
+            background: #F2F2F7; border-radius: 16px; padding: 16px; width: 100%; text-align: left; box-sizing: border-box; margin-top: auto;
+        }
+        .sent-en { font-size: 17px; font-weight: 500; color: var(--text); margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;}
+        .sent-cn { font-size: 14px; color: var(--sub-text); }
+        .mini-play { color: var(--primary); background: none; border: none; padding: 5px; cursor: pointer; }
+
+        .controls { margin-top: 20px; display: flex; gap: 15px; width: 90%; max-width: 400px; }
+        .nav-btn {
+            flex: 1; padding: 16px; border: none; border-radius: 14px; font-size: 16px; font-weight: 600;
+            background: white; color: var(--text); box-shadow: 0 4px 10px rgba(0,0,0,0.05); cursor: pointer;
+        }
+        .nav-btn.primary { background: var(--text); color: white; }
+
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.4); } 70% { box-shadow: 0 0 0 15px rgba(255, 59, 48, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0); } }
+        .fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        .lowercase { text-transform: lowercase; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div class="progress" id="progress-text">1 / 21</div>
+        <button class="mode-switch" id="mode-btn">听写模式</button>
+    </div>
+
+    <div class="card-container">
+        <div class="card fade-in" id="flashcard">
+            
+            <div class="word-section">
+                <!-- 学习视图 -->
+                <div id="learn-view">
+                    <div class="word-text" id="word-display">where</div>
+                    <div class="word-mean" id="word-mean">哪里</div>
+                    <button class="play-btn" id="main-play-btn">
+                        <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+                    </button>
+                </div>
+
+                <!-- 听写视图 -->
+                <div class="spell-container" id="spell-view">
+                    <input type="text" class="spelling-input" id="spell-input" placeholder="输入单词..." autocomplete="off">
+                    <button class="spell-btn" id="spell-submit-btn">检查</button>
+                    <div class="spelling-feedback" id="spell-msg"></div>
+                </div>
+            </div>
+
+            <!-- 录音区 -->
+            <div class="record-section" id="record-area">
+                <button class="mic-btn" id="mic-btn">
+                    <svg id="mic-icon" viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/><path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>
+                </button>
+                <div class="score-display" id="score-text">点击麦克风跟读</div>
+            </div>
+
+            <div class="sentence-box">
+                <div class="sent-en">
+                    <span id="sent-en">Where are you from?</span>
+                    <button class="mini-play" id="sent-play-btn">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+                    </button>
+                </div>
+                <div class="sent-cn" id="sent-cn">你来自哪里？</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="nav-btn" id="prev-btn">上一个</button>
+        <button class="nav-btn primary" id="next-btn">下一个</button>
+    </div>
+
+    <audio id="audio-player"></audio>
+
+<script>
+    const wordList = [
+        { word: "where", mean: "哪里", sentence: "Where are you from?", trans: "你来自哪里？" },
+        { word: "from", mean: "来自", sentence: "I am from China.", trans: "我来自中国。" },
+        { word: "about", mean: "关于", sentence: "What is this book about?", trans: "这本书是关于什么的？" },
+        { word: "today", mean: "今天", sentence: "It is hot today.", trans: "今天天气很热。" },
+        { word: "teacher", mean: "老师", sentence: "She is an English teacher.", trans: "她是一名英语老师。" },
+        { word: "after", mean: "在...之后", sentence: "Let's play after school.", trans: "我们放学后去玩吧。" },
+        { word: "girl", mean: "女孩", sentence: "The girl is happy.", trans: "那个女孩很开心。" },
+        { word: "boy", mean: "男孩", sentence: "The boy is playing soccer.", trans: "那个男孩在踢足球。" },
+        { word: "neighbour", mean: "邻居", sentence: "He is my neighbour.", trans: "他是我的邻居。" },
+        { word: "woman", mean: "女人", sentence: "That woman is my aunt.", trans: "那个女人是我的阿姨。" },
+        { word: "man", mean: "男人", sentence: "The man is tall.", trans: "那个男人很高。" },
+        { word: "classmate", mean: "同班同学", sentence: "He is my new classmate.", trans: "他是我的新同班同学。" },
+        { word: "Mr", mean: "先生", sentence: "Mr. Smith is nice.", trans: "史密斯先生人很好。", isCap: true },
+        { word: "he", mean: "他", sentence: "He is my friend.", trans: "他是我的朋友。" },
+        { word: "she", mean: "她", sentence: "She is a doctor.", trans: "她是一名医生。" },
+        { word: "English", mean: "英语/英国的", sentence: "I speak English.", trans: "我讲英语。", isCap: true },
+        { word: "very", mean: "非常", sentence: "It is very good.", trans: "这非常好。" },
+        { word: "UK", mean: "英国", sentence: "London is in the UK.", trans: "伦敦在英国。", isCap: true },
+        { word: "USA", mean: "美国", sentence: "New York is in the USA.", trans: "纽约在美国。", isCap: true },
+        { word: "China", mean: "中国", sentence: "Beijing is the capital of China.", trans: "北京是中国的首都。", isCap: true },
+        { word: "Canada", mean: "加拿大", sentence: "Canada is a big country.", trans: "加拿大是一个大国。", isCap: true }
+    ];
+
+    let currentIndex = 0;
+    let isSpellingMode = false;
+    let isRecording = false;
+
+    // 兼容所有浏览器的语音识别对象
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+
+    // DOM 元素
+    const dom = {
+        card: document.getElementById('flashcard'),
+        word: document.getElementById('word-display'),
+        mean: document.getElementById('word-mean'),
+        sentEn: document.getElementById('sent-en'),
+        sentCn: document.getElementById('sent-cn'),
+        progress: document.getElementById('progress-text'),
+        audio: document.getElementById('audio-player'),
+        btnMainPlay: document.getElementById('main-play-btn'),
+        btnSentPlay: document.getElementById('sent-play-btn'),
+        btnPrev: document.getElementById('prev-btn'),
+        btnNext: document.getElementById('next-btn'),
+        btnMode: document.getElementById('mode-btn'),
+        btnMic: document.getElementById('mic-btn'),
+        scoreText: document.getElementById('score-text'),
+        recordArea: document.getElementById('record-area'),
+        learnView: document.getElementById('learn-view'),
+        spellView: document.getElementById('spell-view'),
+        inputSpell: document.getElementById('spell-input'),
+        btnSpellSubmit: document.getElementById('spell-submit-btn'),
+        msgSpell: document.getElementById('spell-msg')
+    };
+
+    // --- 语音评测核心逻辑 (全浏览器兼容) ---
+    function initSpeech() {
+        if (!SpeechRecognition) {
+            dom.scoreText.innerText = "❌ 您的浏览器不支持语音评测 (推荐 Edge/Safari)";
+            dom.scoreText.style.color = "var(--danger)";
+            return;
+        }
+
+        try {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+            recognition.continuous = false; // Safari 兼容性关键
+
+            recognition.onstart = () => {
+                isRecording = true;
+                dom.btnMic.classList.add('recording');
+                dom.btnMic.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>';
+                dom.scoreText.innerText = "正在聆听...请大声读单词";
+                dom.scoreText.style.color = "var(--primary)";
+            };
+
+            recognition.onend = () => {
+                isRecording = false;
+                dom.btnMic.classList.remove('recording');
+                dom.btnMic.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/><path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>';
+                
+                // 只有在没有显示结果时才重置文本
+                if (dom.scoreText.innerText.includes("正在")) {
+                    dom.scoreText.innerText = "点击麦克风跟读";
+                    dom.scoreText.style.color = "var(--sub-text)";
+                }
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript.toLowerCase().replace(/[.,!?]/g, "");
+                const targetWord = wordList[currentIndex].word.toLowerCase().replace(/[.,!?]/g, "");
+                
+                console.log(`听到了: ${transcript}, 目标: ${targetWord}`); // 调试用
+
+                if (transcript === targetWord) {
+                    dom.scoreText.innerText = "💯 完美! Standard Pronunciation!";
+                    dom.scoreText.style.color = "var(--success)";
+                } else if (transcript.includes(targetWord) || targetWord.includes(transcript)) {
+                    dom.scoreText.innerText = `👍 不错! 听到了: "${transcript}"`;
+                    dom.scoreText.style.color = "var(--warning)";
+                } else {
+                    dom.scoreText.innerText = `🤔 没听清，听到了: "${transcript}"`;
+                    dom.scoreText.style.color = "var(--danger)";
+                }
+            };
+
+            recognition.onerror = (event) => {
+                isRecording = false;
+                dom.btnMic.classList.remove('recording');
+                
+                let msg = "录音出错";
+                if(event.error === 'not-allowed') {
+                    msg = "❌ 麦克风权限被拒绝 (请检查设置)";
+                } else if(event.error === 'network') {
+                    msg = "❌ 网络错误 (Chrome需梯子，或改用Edge)";
+                } else if(event.error === 'no-speech') {
+                    msg = "🔇 未检测到声音";
+                }
+                
+                dom.scoreText.innerText = msg;
+                dom.scoreText.style.color = "var(--danger)";
+            };
+
+        } catch (e) {
+            console.error(e);
+            dom.scoreText.innerText = "初始化语音引擎失败";
+        }
+    }
+
+    // 初始化加载
+    initSpeech();
+    loadCard(currentIndex);
+
+    function loadCard(index) {
+        const data = wordList[index];
+        dom.progress.innerText = `${index + 1} / ${wordList.length}`;
+        
+        dom.word.innerText = data.word;
+        dom.word.className = data.isCap ? 'word-text' : 'word-text lowercase'; 
+        dom.mean.innerText = data.mean;
+        dom.sentEn.innerText = data.sentence;
+        dom.sentCn.innerText = data.trans;
+
+        // 状态重置
+        if(isRecording && recognition) recognition.stop();
+        dom.inputSpell.value = "";
+        dom.msgSpell.innerText = "";
+        dom.scoreText.innerText = SpeechRecognition ? "点击麦克风跟读" : "不支持评测";
+        dom.scoreText.style.color = "var(--sub-text)";
+
+        // 动画
+        dom.card.classList.remove('fade-in');
+        void dom.card.offsetWidth;
+        dom.card.classList.add('fade-in');
+        
+        updateModeUI();
+    }
+
+    function playAudio(text) {
+        const cleanText = text.replace(/[.,?]/g, '');
+        const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(cleanText)}&type=2`;
+        dom.audio.src = url;
+        dom.audio.play().catch(e => console.log("Audio play prevented"));
+    }
+
+    function updateModeUI() {
+        if (isSpellingMode) {
+            dom.learnView.style.display = 'none';
+            dom.spellView.style.display = 'flex';
+            dom.recordArea.style.display = 'none'; 
+            dom.btnMode.innerText = "返回学习模式";
+            setTimeout(() => playAudio(wordList[currentIndex].word), 400);
+        } else {
+            dom.learnView.style.display = 'flex'; // flex布局
+            dom.spellView.style.display = 'none';
+            dom.recordArea.style.display = 'flex';
+            dom.btnMode.innerText = "听写模式";
+        }
+    }
+
+    // 事件绑定
+    dom.btnMainPlay.addEventListener('click', () => playAudio(wordList[currentIndex].word));
+    dom.btnSentPlay.addEventListener('click', () => playAudio(wordList[currentIndex].sentence));
+    
+    dom.btnMic.addEventListener('click', () => {
+        if(!recognition) return;
+        if (isRecording) {
+            recognition.stop();
+        } else {
+            try {
+                // 必须在 HTTPS 下才能运行
+                if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+                    alert("安全限制：录音功能必须在 HTTPS 或 localhost 环境下运行。\n请勿直接双击打开 HTML 文件。");
+                    return;
+                }
+                recognition.start();
+            } catch(e) {
+                console.error(e);
+            }
+        }
+    });
+
+    dom.btnMode.addEventListener('click', () => {
+        isSpellingMode = !isSpellingMode;
+        loadCard(currentIndex);
+    });
+
+    dom.btnSpellSubmit.addEventListener('click', checkSpelling);
+    dom.inputSpell.addEventListener('keypress', (e) => { if (e.key === 'Enter') checkSpelling(); });
+
+    function checkSpelling() {
+        const val = dom.inputSpell.value.trim().toLowerCase();
+        const correct = wordList[currentIndex].word.toLowerCase();
+        if (val === correct) {
+            dom.msgSpell.innerText = "✅ 拼写正确!";
+            dom.msgSpell.style.color = "var(--success)";
+        } else {
+            dom.msgSpell.innerText = `❌ 正确是: ${wordList[currentIndex].word}`;
+            dom.msgSpell.style.color = "var(--danger)";
+        }
+    }
+
+    dom.btnNext.addEventListener('click', () => {
+        currentIndex = (currentIndex + 1) % wordList.length;
+        loadCard(currentIndex);
+    });
+    dom.btnPrev.addEventListener('click', () => {
+        currentIndex = (currentIndex - 1 + wordList.length) % wordList.length;
+        loadCard(currentIndex);
+    });
+
+</script>
+</body>
+</html>
